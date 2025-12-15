@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UAS Cloud Weather Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%); min-height: 100vh; padding-top: 50px; }
+        .card { border: none; border-radius: 15px; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+        .weather-icon { font-size: 3rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card p-4 text-center">
+                    <h3 class="mb-4 text-primary fw-bold">🌤️ Cloud Weather App</h3>
+                    
+                    <div class="input-group mb-3">
+                        <input type="text" id="cityInput" class="form-control" placeholder="Nama Kota (Cth: Semarang)">
+                        <button onclick="getWeather()" class="btn btn-primary">Cari</button>
+                    </div>
+
+                    <div id="weatherResult" style="display:none;">
+                        <h2 id="cityName" class="fw-bold"></h2>
+                        <div class="my-3">
+                            <h1 id="temp" class="display-3 fw-bold text-dark"></h1>
+                            <p id="desc" class="text-muted text-uppercase fw-bold"></p>
+                        </div>
+                        
+                        <hr>
+                        <p class="small text-muted">Cloud Database Integration:</p>
+                        <button onclick="saveToFirebase()" id="btnSave" class="btn btn-warning w-100 text-white fw-bold">
+                            🔥 Simpan ke Riwayat (Firebase)
+                        </button>
+                        <p id="statusMsg" class="mt-2 fw-bold"></p>
+                    </div>
+
+                    <div class="mt-4 text-muted small">
+                        Backend: Firebase (BaaS) | Hosting: Vercel (PaaS)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // --- BAGIAN 1: KONEKSI FIREBASE ---
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // ⚠️ TUGAS KAMU: GANTI ISI DI BAWAH INI DENGAN CONFIG DARI FIREBASE CONSOLE TADI ⚠️
+        const firebaseConfig = {
+            apiKey: "AIzaSyDG4QkyFPkeww6839yIbpviHzqYQdTz3sI",
+            authDomain: "cuaca-uas-kelompok.firebaseapp.com",
+            projectId: "cuaca-uas-kelompok",
+            storageBucket: "cuaca-uas-kelompok.firebasestorage.app",
+            messagingSenderId: "788496865582",
+            appId: "1:788496865582:web:49d90c38f6ea445e62c2bf"
+        };
+
+        // Inisialisasi Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- BAGIAN 2: AMBIL DATA CUACA (OpenWeather) ---
+        window.getWeather = async function() {
+            const city = document.getElementById('cityInput').value;
+            
+            // ⚠️ TUGAS KAMU: MASUKKAN KUNCI OPENWEATHER DARI LANGKAH 1 DI SINI ⚠️
+            const apiKey = 'fd2869918034d4b798193ce26eb7e4be'; 
+            
+            const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric&lang=id`;
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Kota tidak ditemukan!");
+                const data = await response.json();
+
+                // Tampilkan ke layar
+                document.getElementById('cityName').innerText = data.name + ", " + data.sys.country;
+                document.getElementById('temp').innerText = Math.round(data.main.temp) + "°C";
+                document.getElementById('desc').innerText = data.weather[0].description;
+                
+                // Munculkan kotak hasil
+                document.getElementById('weatherResult').style.display = 'block';
+                document.getElementById('statusMsg').innerText = ""; // Reset pesan status
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        // --- BAGIAN 3: SIMPAN KE FIREBASE ---
+        window.saveToFirebase = async function() {
+            const btn = document.getElementById('btnSave');
+            btn.innerHTML = "Menyimpan...";
+            btn.disabled = true;
+
+            try {
+                // Ambil data yang sedang tampil
+                const cityData = document.getElementById('cityName').innerText;
+                const tempData = document.getElementById('temp').innerText;
+                const descData = document.getElementById('desc').innerText;
+
+                // Kirim ke Cloud Firestore (Koleksi 'riwayat_cuaca')
+                await addDoc(collection(db, "riwayat_cuaca"), {
+                    kota: cityData,
+                    suhu: tempData,
+                    kondisi: descData,
+                    waktu: new Date().toString() // Catat jam simpan
+                });
+
+                document.getElementById('statusMsg').innerText = "✅ Sukses tersimpan di Cloud!";
+                document.getElementById('statusMsg').className = "mt-2 text-success fw-bold";
+            } catch (e) {
+                console.error("Error:", e);
+                document.getElementById('statusMsg').innerText = "❌ Gagal: " + e.message;
+                document.getElementById('statusMsg').className = "mt-2 text-danger fw-bold";
+            } finally {
+                btn.innerHTML = "🔥 Simpan ke Riwayat (Firebase)";
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
